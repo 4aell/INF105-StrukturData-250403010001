@@ -59,3 +59,115 @@ Jika `self._counter` tidak disertakan dan terdapat dua tugas berprioritas sama, 
 ### 4. Hasil Pengujian Otomatis (`unittest`)
 
 ![Hasil Pengujian Unittest](./png/hasil-unittest.png)
+
+---
+
+# INF105-StrukturData-250403010001
+## Studi Kasus 12: Sistem Antrean Triage IGD "RS Kanjuruhan Medika" 
+
+## Deskripsi Kasus & Data Masukan
+Sistem antrean lama menggunakan *Queue* biasa (FIFO) sehingga pasien keluhan ringan yang datang lebih awal berisiko dilayani lebih dulu dibandingkan pasien kritis. Sistem dirancang ulang menggunakan **Min-Heap di atas Array 1D** dengan *tuple* `(priority, counter, patient_name)`, di mana nilai prioritas lebih kecil berarti tingkat keparahan lebih tinggi (Level 1 = Resusitasi/Kritis hingga Level 5 = Non-Urgensi) dan `counter` (`0, 1, 2, ...`) berfungsi sebagai *tie-breaker* FIFO.
+
+**Urutan kedatangan pasien (beserta `counter`):**
+1. `(3, 0, "Andi - Demam Tinggi")`
+2. `(5, 1, "Budi - Flu Ringan")`
+3. `(1, 2, "Citra - Serangan Jantung")`
+4. `(2, 3, "Deni - Patah Tulang")`
+5. `(4, 4, "Eka - Luka Ringan")`
+6. `(1, 5, "Fajar - Sesak Napas Berat")`
+
+---
+
+## Tahap 1: Unplugged Heap Tracing (Array 1D & Complete Binary Tree)
+
+### 1. Memasukkan Pasien 1 sampai 5 (`Heapify Up` / Sift-Up)
+* **Insert 1 — `(3, 0, "Andi")`:** *Append* di indeks `0`: `[(3,0) Andi]`. Sudah berada di *root* (`i = 0`).
+* **Insert 2 — `(5, 1, "Budi")`:** *Append* di indeks `1`: `[(3,0) Andi, (5,1) Budi]`. Bandingkan dengan *parent* `(1 - 1) // 2 = 0` (`(3,0) Andi`): `(5,1) < (3,0)` bernilai `False`, tidak ada penukaran.
+* **Insert 3 — `(1, 2, "Citra")`:** *Append* di indeks `2`: `[(3,0) Andi, (5,1) Budi, (1,2) Citra]`. Bandingkan dengan *parent* `0` (`(3,0) Andi`): `(1,2) < (3,0)` bernilai `True`, tukar indeks `2` dan `0` → `[(1,2) Citra, (5,1) Budi, (3,0) Andi]`.
+* **Insert 4 — `(2, 3, "Deni")`:** *Append* di indeks `3`: `[(1,2) Citra, (5,1) Budi, (3,0) Andi, (2,3) Deni]`. Bandingkan dengan *parent* `1` (`(5,1) Budi`): `(2,3) < (5,1)` bernilai `True`, tukar indeks `3` dan `1` → `[(1,2) Citra, (2,3) Deni, (3,0) Andi, (5,1) Budi]`. Bandingkan `i = 1` dengan *parent* `0` (`(1,2) Citra`): `(2,3) < (1,2)` bernilai `False`, berhenti.
+* **Insert 5 — `(4, 4, "Eka")`:** *Append* di indeks `4`: `[(1,2) Citra, (2,3) Deni, (3,0) Andi, (5,1) Budi, (4,4) Eka]`. Bandingkan dengan *parent* `1` (`(2,3) Deni`): `(4,4) < (2,3)` bernilai `False`, tidak ada penukaran.
+
+**Complete Binary Tree (setelah pasien 1–5):**
+```text
+                [0] (1,2) Citra
+               /               \
+       [1] (2,3) Deni     [2] (3,0) Andi
+       /           \
+[3] (5,1) Budi  [4] (4,4) Eka
+```
+
+### 2. Memasukkan Pasien 6 — `(1, 5, "Fajar - Sesak Napas Berat")`
+* *Append* di indeks `5`: `[(1,2) Citra, (2,3) Deni, (3,0) Andi, (5,1) Budi, (4,4) Eka, (1,5) Fajar]`.
+* Bandingkan dengan *parent* `(5 - 1) // 2 = 2` (`(3,0) Andi`): `(1,5) < (3,0)` bernilai `True`, tukar indeks `5` dan `2` → `[(1,2) Citra, (2,3) Deni, (1,5) Fajar, (5,1) Budi, (4,4) Eka, (3,0) Andi]`.
+* Bandingkan `i = 2` (`(1,5) Fajar`) dengan *parent* `0` (`(1,2) Citra`): prioritas sama (`1 == 1`), lalu *tie-breaker* membandingkan `counter` (`5 < 2` bernilai `False`). Proses berhenti sehingga **Citra tetap di indeks `0`** dan tidak tergeser oleh Fajar.
+
+**Complete Binary Tree (setelah pasien 1–6):**
+```text
+                [0] (1,2) Citra
+               /               \
+       [1] (2,3) Deni     [2] (1,5) Fajar
+       /           \          /
+[3] (5,1) Budi  [4] (4,4) Eka [5] (3,0) Andi
+```
+
+### 3. Dua Kali Operasi `extract_min()` (`Heapify Down` / Sift-Down)
+
+**`extract_min()` ke-1 — Melayani `(1, "Citra - Serangan Jantung")`:**
+1. Ambil *root* indeks `0` (`(1,2) Citra`), pindahkan elemen terakhir indeks `5` (`(3,0) Andi`) ke indeks `0` (`n = 5`): `[(3,0) Andi, (2,3) Deni, (1,5) Fajar, (5,1) Budi, (4,4) Eka]`.
+2. Evaluasi `i = 0` (`(3,0) Andi`): anak kiri `1` (`(2,3) Deni`), anak kanan `2` (`(1,5) Fajar`). Nilai terkecil ada di indeks `2` (`(1,5) Fajar`), tukar indeks `0` dan `2` → `[(1,5) Fajar, (2,3) Deni, (3,0) Andi, (5,1) Budi, (4,4) Eka]`.
+3. Evaluasi `i = 2`: anak kiri (`5`) dan kanan (`6`) di luar jangkauan (`n = 5`), proses *sift-down* selesai.
+
+```text
+                [0] (1,5) Fajar
+               /               \
+       [1] (2,3) Deni     [2] (3,0) Andi
+       /           \
+[3] (5,1) Budi  [4] (4,4) Eka
+```
+
+**`extract_min()` ke-2 — Melayani `(1, "Fajar - Sesak Napas Berat")`:**
+1. Ambil *root* indeks `0` (`(1,5) Fajar`), pindahkan elemen terakhir indeks `4` (`(4,4) Eka`) ke indeks `0` (`n = 4`): `[(4,4) Eka, (2,3) Deni, (3,0) Andi, (5,1) Budi]`.
+2. Evaluasi `i = 0` (`(4,4) Eka`): anak kiri `1` (`(2,3) Deni`), anak kanan `2` (`(3,0) Andi`). Nilai terkecil ada di indeks `1` (`(2,3) Deni`), tukar indeks `0` dan `1` → `[(2,3) Deni, (4,4) Eka, (3,0) Andi, (5,1) Budi]`.
+3. Evaluasi `i = 1`: anak kiri `3` (`(5,1) Budi`), anak kanan (`4`) di luar jangkauan (`n = 4`). Karena `(4,4) < (5,1)`, tidak ada penukaran dan proses *sift-down* selesai.
+
+```text
+                [0] (2,3) Deni
+               /              \
+       [1] (4,4) Eka     [2] (3,0) Andi
+       /
+[3] (5,1) Budi
+```
+
+---
+
+## Tahap 2: Diskusi & Audit Bug Logika
+
+### 1. Indeks Parent, Left Child, dan Right Child untuk `i = 4`
+Dengan rumus *0-based index*, jika Fajar diasumsikan berada di indeks `i = 4`:
+* **Parent:** `(i - 1) // 2 = (4 - 1) // 2 = 3 // 2 = 1`
+* **Left Child:** `2 * i + 1 = 2 * 4 + 1 = 9`
+* **Right Child:** `2 * i + 2 = 2 * 4 + 2 = 10`
+
+*(Catatan: pada hasil tracing aktual Tahap 1.2 di atas, Fajar berada di indeks `2` sebagai anak kanan Citra di indeks `0`; perhitungan `i = 4` di atas menjawab pertanyaan matematis sesuai soal.)*
+
+### 2. Alasan Pemindahan Elemen Terakhir ke Indeks `0` + Sift-Down pada `extract_min()`
+1. **Efisiensi waktu ($O(\log N)$ vs $O(N)$):** Menghapus indeks `0` lalu menggeser seluruh sisa elemen ke kiri memakan waktu $O(N)$. Sebaliknya, `pop()` elemen paling akhir dan meletakkannya di indeks `0` berjalan dalam $O(1)$, lalu `_heapify_down(0)` hanya melintasi maksimal tinggi pohon ($\lfloor \log_2 N \rfloor$), sehingga total kompleksitas tetap $O(\log N)$.
+2. **Menjaga bentuk *Complete Binary Tree* dan relasi *parent-child*:** Menghapus elemen terakhir tidak menyisakan celah di tengah array. Menggeser elemen ke kiri secara naif justru merusak pemetaan indeks *parent-child* sehingga properti *Min-Heap* tidak lagi valid dan pohon harus disusun ulang.
+
+---
+
+## Tahap 3: Simulasi Python & Hasil Eksekusi
+
+Implementasi memperluas `TaskPriorityQueue` dari `praktikum_12.py` dengan menambahkan fitur darurat `peek_next_patient()` berbasis `self._heap.peek()` berkinerja $O(1)$ tanpa menghapus pasien dari antrean.
+
+**Urutan pasien yang dilayani:**
+1. `(1, 'Citra - Serangan Jantung')`
+2. `(1, 'Fajar - Sesak Napas Berat')`
+3. `(2, 'Deni - Patah Tulang')`
+4. `(3, 'Andi - Demam Tinggi')`
+5. `(4, 'Eka - Luka Ringan')`
+6. `(5, 'Budi - Flu Ringan')`
+
+**Hasil Eksekusi Program:**
+
+![Hasil Simulasi Studi Kasus 12](./png/Hasil-studi-kasus.png)
